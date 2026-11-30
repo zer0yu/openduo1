@@ -1,168 +1,160 @@
-# OpenDuo1 — Surface Duo 1 Mainline Linux
+# OpenDuo1 — Mainline Linux for Surface Duo 1
 
-在 Microsoft **Surface Duo 1**（SM8150 / Snapdragon 855 / `epsilon`）上运行
-mainline Linux、Debian 13 arm64 与 duo-wc 双屏桌面。
+**English** · [简体中文](README.zh-CN.md)
 
-> ⚠️ **当前状态：experimental alpha。** 设备可以启动进入 Debian 桌面，双屏、
-> 触控、Wi-Fi、音频、传感器等核心链路已有真机验证；但内核长期稳定性、
-> suspend/resume、Waydroid、外接显示与物理外设矩阵仍不完整。本项目目前面向
-> 开发者、测试者和 Linux-mainline 爱好者，不适合作为普通用户的稳定日用系统。
+Run mainline Linux, Debian 13 arm64 and the duo-wc dual-screen desktop on the
+Microsoft **Surface Duo 1** (`epsilon`, SM8150 / Snapdragon 855).
 
-官方仓库与后续发布只在本 GitHub 仓库及其关联组件仓库进行。请勿相信来源不明的镜像或安装包。
+> ⚠️ **Experimental alpha.** The device boots into a real Debian desktop and
+> several core hardware paths have device evidence, but suspend/resume,
+> Waydroid, long-term kernel stability, external display and the peripheral
+> matrix are still incomplete. This project is for developers, testers and
+> mainline-Linux enthusiasts — not a stable daily-driver installation yet.
 
-## 项目路线
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Status](https://img.shields.io/badge/status-experimental%20alpha-orange.svg)](HARDWARE.md)
+[![Kernel](https://img.shields.io/badge/kernel-6.19%20%E2%86%92%207.4%20planned-blue.svg)](https://github.com/zer0yu/linux-sm8150-epsilon)
 
-让 Surface Duo 1 跑 Linux 桌面有两条路：一条是沿用厂商下游内核和大量临时兼容层，
-先让功能“看起来能跑”；另一条是尽量贴近上游，把硬件问题放回内核、设备树、
-标准 userspace 接口和清晰的分层边界中解决。
+## Screenshots
 
-本项目选择后者：
+### Mobile Mode
 
-- 内核问题在 kernel/driver/DT 层解决，不用 userspace 猜硬件；
-- compositor/shell 只做桌面与交互，不隐藏内核缺陷；
-- 设备差异集中在 `devices/surface-duo1/`；
-- 修复尽量记录 provenance，能 upstream 的部分未来进入 upstream；
-- 安装、恢复、回滚和已知缺陷必须写清楚，不把 experimental 伪装成 stable。
+![OpenDuo1 Mobile Mode on both panels](docs/images/mobile-mode-dual.webp)
 
-代价是进度更慢，而且当前仍有很多未完成问题。我们认为这是长期可维护的唯一方式。
+Mobile Mode keeps both internal panels in the touch-first shell: status,
+home surfaces, application icons and the Dock remain mobile-oriented.
 
-## 仓库地图
+### Laptop Mode
 
-OpenDuo1 由四个主要仓库组成：
+![OpenDuo1 Laptop Mode desktop and Input Deck](docs/images/laptop-mode-dual.webp)
 
-| 仓库 | 作用 | License |
+Laptop Mode can present a desktop surface with Launcher/Dock on one side and
+a conditional virtual Input Deck — full keyboard plus touchpad — on the other.
+When a real physical keyboard is present, the intended adaptive design is to
+promote both internal panels to normal desktop outputs instead of keeping the
+virtual deck.
+
+### Control Center
+
+![OpenDuo1 desktop Control Center](docs/images/control-center.webp)
+
+The desktop shell includes a Control Center/detail-surface model. The network
+identifier area visible in the source evidence was already redacted.
+
+Screenshot provenance and capture notes are in
+[`docs/images/README.md`](docs/images/README.md).
+
+## Why this project exists
+
+Surface Duo 1 is unusual hardware: two AMOLED panels, a hinge/posture pipeline,
+mobile power management and a boot chain designed around Android. OpenDuo1
+tries to support it in a maintainable way:
+
+- fix hardware problems in the kernel, device tree and standard userspace layers;
+- keep compositor/shell interaction policy separate from kernel workarounds;
+- concentrate device-specific integration in `devices/surface-duo1/`;
+- preserve provenance so useful work can be upstreamed later;
+- document broken paths honestly instead of hiding them behind demos.
+
+## Repository map
+
+| Repository | Role | License |
 |---|---|---|
-| [`openduo1`](https://github.com/zer0yu/openduo1) | 项目主页、安装/恢复文档、Debian rootfs、device overlay、系统集成 | MIT（项目原创部分） |
-| [`linux-sm8150-epsilon`](https://github.com/zer0yu/linux-sm8150-epsilon) | Surface Duo 1 kernel patch series、config、DTS、打包脚本 | GPL-2.0-only |
-| [`openduo1-ui`](https://github.com/zer0yu/openduo1-ui) | duo-wc、duo-shell、duo-settings 的 Duo 1 downstream | GPL-3.0-or-later |
-| [`openduo1-boot`](https://github.com/zer0yu/openduo1-boot) | UEFI boot manager、启动链、安装/回滚工具 | MIT（项目原创部分） |
+| [`openduo1`](https://github.com/zer0yu/openduo1) | Main documentation, Debian rootfs, device overlay and system integration | MIT for project-authored work |
+| [`linux-sm8150-epsilon`](https://github.com/zer0yu/linux-sm8150-epsilon) | Kernel patch series, config fragments and packaging metadata | GPL-2.0-only |
+| [`openduo1-ui`](https://github.com/zer0yu/openduo1-ui) | duo-wc, duo-shell and settings downstream for Duo 1 | GPL-3.0-or-later |
+| [`openduo1-boot`](https://github.com/zer0yu/openduo1-boot) | UEFI boot manager, boot-chain integration and rollback tooling | MIT for project-authored work |
 
-本仓库是主仓库，也是 rootfs / system-integration 仓库。普通用户和开发者先读这里。
+This repository is both the project front door and the rootfs/system-integration
+repository.
 
-## 当前状态一句话
+## Current hardware status
 
-Surface Duo 1 已经可以从 persistent Linux rootfs 启动到 Debian + duo-wc 桌面，
-并通过 hybrid boot 设计在 lid open/lid closed 路径间区分 Linux 与 stock Android；
-但当前内核仍是实验性稳定状态，** suspend/resume 不可用，Waydroid 会触发系统 wedge，
-长时使用可靠性未证明 **。
+The complete matrix is in [`HARDWARE.md`](HARDWARE.md). High-level summary:
 
-## 硬件支持
+✅ works · 🟡 partial · ❌ not working/not integrated · ⚠️ major stability caveat
 
-详细矩阵见 [`HARDWARE.md`](HARDWARE.md)。以下是当前高层摘要。
-
-✅ 可用 · 🟡 部分支持 · ❌ 不支持/未完成 · ⚠️ 有重大稳定性限制
-
-### 平台、显示与输入
-
-| 功能 | 状态 | 范围与限制 |
+| Area | Status | Notes |
 |---|---|---|
-| Mainline kernel bring-up | ✅ | 当前公开基线为 Linux 6.19 + Duo 1 patch series；Linux 7.4 forward-port 是下一阶段重点。 |
-| Persistent Debian rootfs | ✅ | Debian 13 arm64，systemd，ext4 `linux` 分区。 |
-| Hybrid boot / Android coexistence | ✅ | boot manager 已真机验证；lid open 进入 Linux 路径，lid closed 进入 stock Android。 |
-| 双内置 AMOLED | ✅ | DSI-1/DSI-2 可初始化并驱动桌面。 |
-| 触控 | ✅ | 双屏 multitouch 真机验证，使用 iptsd/HID 路径。 |
-| duo-wc / duo-shell | 🟡 | 桌面可运行；Dock、触控手势、输入切换仍在积极修复。 |
-| Hinge / posture / rotation | 🟡 | hinge angle、posture 与 sensor pipeline 已有验证；rotation/posture 细节仍需回归。 |
-| 物理键盘/鼠标/蓝牙输入矩阵 | 🟡 | uinput 和部分真实外设验证存在；完整 USB/BT/dock 矩阵未完成。 |
-| Manual OSK | 🟡 | compositor 侧部分验证；squeekboard/input-method 环境仍有缺陷。 |
+| Persistent Debian rootfs | ✅ | Debian 13 arm64, systemd, ext4 Linux partition |
+| Dual internal AMOLED panels | ✅ | DSI-1/DSI-2 initialize and drive the desktop |
+| Hybrid Android/Linux boot path | ✅ | Device-verified development install; lid-open Linux path, lid-closed stock Android |
+| Touch | ✅ | Dual-panel multitouch validated through the HID/iptsd path |
+| Wi-Fi | ✅ | Scan/connect/DHCP/internet path validated |
+| Audio speaker/microphone | ✅ | UCM, PipeWire and capture paths have device evidence |
+| Sensors / hinge / posture | ✅ | Core sensor pipeline validated; behavior details still need regression tests |
+| duo-wc / duo-shell desktop | 🟡 | Runs on device; Dock, gestures and adaptive input remain active work |
+| Physical keyboard/mouse matrix | 🟡 | Partially validated; full USB/Bluetooth/dock matrix incomplete |
+| GPU / Freedreno | 🟡 | Short native GPU validation passed; long-term and Waydroid paths unstable |
+| External DisplayPort output | 🟡 | Some evidence exists; complete hotplug/audio/desktop matrix unfinished |
+| Waydroid | ⚠️ | Integrated but app launch can wedge the system on the current experimental kernel |
+| Suspend/resume | ❌ | Broken; keep autosleep disabled |
+| Modem/calls/SMS/mobile data | ❌ | Not integrated |
+| Cameras / GNSS | ❌ | Not integrated or not validated |
+| Long-term stability | ⚠️ | `stabcu` passed short tests; runtime wedges are not proven fixed |
 
-### 无线、音频与传感器
+## Installation status
 
-| 功能 | 状态 | 范围与限制 |
-|---|---|---|
-| Wi-Fi | ✅ | 扫描、连接、DHCP、internet 路径已验证；factory address 恢复机制存在。 |
-| Bluetooth | 🟡 | controller/factory address 路径已验证；真实键盘/音频外设矩阵未完成。 |
-| 扬声器/麦克风 | ✅ | UCM、PipeWire、speaker tuning、mic capture 均有真机验证。 |
-| Sensors / hinge angle | ✅ | accel/gyro/mag/ALS/proximity/hall/hinge 已有设备证据。 |
-| Modem / calls / SMS / mobile data | ❌ | modem remoteproc 有基础，但 telephony stack 未集成。 |
-| GNSS | ❌ | 未集成/未验证。 |
-| Cameras | ❌ | 驱动/集成未完成或未验证。 |
+There is **no end-user release image yet**. The public repositories are source
+and documentation snapshots. Do not flash scripts or fragments blindly: boot
+and partition operations can erase data or make the device unbootable.
 
-### 电源、GPU 与扩展
+Planned documentation entry points:
 
-| 功能 | 状态 | 范围与限制 |
-|---|---|---|
-| Battery / charging | ✅ | 电量、USB-C charging、基础电源信息可用。 |
-| GPU / Freedreno | 🟡 | native GPU 短时间验证通过；Waydroid 相关路径会触发系统 wedge。 |
-| Waydroid | ⚠️ | 已集成，但 app launch 目前可复现系统失联/wedge；不要当作可用功能。 |
-| Suspend/resume | ❌ | s2idle 不稳定/会挂死；autosleep 应保持禁用。 |
-| DP / external display | 🟡 | 部分链路和个体测试存在，但完整 hotplug/audio/desktop 矩阵未完成。 |
-| USB host / docking | 🟡 | 有局部验证，完整 dock/peripheral matrix 未完成。 |
-| 长期稳定性 | ⚠️ | `stabcu` 短时验证通过，但 runtime wedge 是否根治未证明。 |
+- `docs/FLASHING.md` — installation and required backups;
+- `docs/BUILD.md` — reproducible component builds;
+- `docs/RECOVERY.md` — rollback and stock Android recovery;
+- `docs/DEBUGGING.md` — SSH, serial and evidence collection.
 
-## 获取、安装与恢复
+Before any device write, read the safety rules in
+[`openduo1-boot`](https://github.com/zer0yu/openduo1-boot).
 
-当前还没有面向普通用户的预构建 release。安装涉及分区、boot image、UEFI boot manager、
-Linux rootfs 和回滚镜像，任何一步出错都可能丢数据或让设备无法启动。
+## Build overview
 
-在第一个公开 alpha release 前，请把本仓库视为**开发文档和源码快照**，不要按照片段脚本盲目操作实机。
+A complete system combines four components:
 
-安装文档会逐步整理到：
+1. kernel image/modules/DTB from `linux-sm8150-epsilon`;
+2. compositor/shell/settings from `openduo1-ui`;
+3. boot-manager integration from `openduo1-boot`;
+4. Debian userspace, overlays and services from this repository.
 
-- `docs/FLASHING.md` — 安装条件、分区、写入、恢复；
-- `docs/BUILD.md` — kernel/rootfs/UI/boot 的完整构建；
-- `docs/RECOVERY.md` — stock Android 与 rollback 路径；
-- `docs/DEBUGGING.md` — SSH、serial、日志和证据收集。
-
-目前这些文档仍在从内部 workspace 提炼中。设备写操作必须严格遵循
-[`openduo1-boot`](https://github.com/zer0yu/openduo1-boot) 的 preflight 和 rollback 规则。
-
-## 构建
-
-完整构建依赖四个仓库：
-
-1. `linux-sm8150-epsilon` 构建 kernel image/modules/DTB；
-2. `openduo1-ui` 构建 duo-wc/duo-shell/settings；
-3. `openduo1-boot` 构建 boot-manager/install image；
-4. 本仓库把 userspace、overlay、services 和 kernel modules 组装成 Debian rootfs。
-
-当前 rootfs 构建入口：
+The rootfs entry point is currently:
 
 ```sh
 rootfs/build-rootfs.sh
 ```
 
-它需要外部输入，包括：
+It is not yet a self-contained public build: kernel modules, UI components,
+credentials and container inputs still need a reproducible release flow.
 
-- 可用的 kernel modules tarball；
-- OpenDuo upstream/userspace component source；
-- SSH public key；
-- Docker arm64 Debian build environment。
+## Known major issues
 
-这些输入目前正在整理为可复现的 public build flow；不要假设脚本在任意机器上可直接运行。
+1. `s2idle` suspend/resume is broken.
+2. Waydroid application launch can wedge the system.
+3. `6.19.0-00114-stabcu` is an experimental short-validated kernel, not a stable release.
+4. The compositor bottom-edge gesture zone can conflict with the desktop Dock.
+5. Manual OSK and the input-method environment are incomplete.
+6. Physical USB/Bluetooth peripheral coverage is incomplete.
+7. The Linux 7.4 forward-port has not started beyond preparation work.
 
-## 调试访问
+## Contributing
 
-开发设备通常通过 USB networking 提供 key-only SSH。公开文档不会包含任何私有 key、
-设备 serial、MAC、calibration 或 stock backup。请使用你自己设备生成的凭据和备份。
+Issues, hardware test reports, upstream patch review, documentation fixes and
+build reproduction notes are welcome.
 
-## 已知重大问题
-
-1. **suspend/resume broken**：s2idle 会不稳定或挂死。
-2. **Waydroid wedge**：Waydroid app launch 已在当前实验内核上复现系统失联。
-3. **runtime wedge 未根治**：`stabcu` 只是短时验证通过的实验性整合内核。
-4. **Dock 触控冲突**：compositor bottom-edge gesture zone 与 Dock hit target 有冲突。
-5. **物理外设矩阵不完整**：USB/BT keyboard/mouse/dock 还需要硬件验证。
-6. **manual OSK 不完整**：squeekboard/input-method 环境仍有缺陷。
-7. **7.4 forward-port 未完成**：当前公开基线仍是 6.19 系列。
-
-## 贡献
-
-欢迎 issue、硬件测试报告、upstream patch review、文档修正和构建复现反馈。
-
-提交 issue 时请注意：
-
-- 不要上传未脱敏 journal、serial、IMEI、MAC、Wi-Fi 名称、密钥或设备备份；
-- 明确区分 stock Android、Linux、boot manager、kernel、UI 层问题；
-- 如果涉及 boot/partition/image write，必须先读 recovery 文档；
-- “能复现的最小步骤 + 日志摘要 + 当前 commit/tag” 最有价值。
+Please do not attach unredacted journals, serial numbers, IMEI, MAC addresses,
+Wi-Fi names, credentials, calibration data or device backups. The most useful
+report is: exact commit/tag, minimal reproduction steps, relevant log excerpts
+and a clear separation of boot/kernel/rootfs/UI layers.
 
 ## License and attribution
 
-- 本仓库项目原创集成代码、配置、脚本和文档采用 MIT License，见 `LICENSE` 与 `LICENSE-SCOPE.md`。
-- Linux kernel patches 属于 `linux-sm8150-epsilon`，遵循 GPL-2.0-only。
-- `openduo1-ui` 是 Andy1210/OpenDuo 的 downstream，遵循 GPL-3.0-or-later，并保留上游 attribution。
-- 第三方组件、firmware、stock images、binary artifacts 不被本项目 relicense；详见 `THIRD-PARTY-NOTICES.md`。
+- Project-authored integration code, configuration, scripts and documentation in
+  this repository: MIT; see `LICENSE` and `LICENSE-SCOPE.md`.
+- Kernel patches: GPL-2.0-only in `linux-sm8150-epsilon`.
+- UI downstream: GPL-3.0-or-later, preserving Andy1210/OpenDuo attribution.
+- Third-party firmware, stock images and artifacts retain their own licenses;
+  see `THIRD-PARTY-NOTICES.md`.
 
 OpenDuo1 is not affiliated with, endorsed by or sponsored by Microsoft.
 “Surface” and “Surface Duo” are trademarks of the Microsoft group of companies;
