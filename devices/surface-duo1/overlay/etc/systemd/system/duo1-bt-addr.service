@@ -1,0 +1,17 @@
+[Unit]
+# Surface Duo 1: the Bluetooth controller gets the phone's own address
+# (from the persist partition, read-only).
+Description=Surface Duo 1 Bluetooth address from persist
+After=bluetooth.service duo1-factory-addr.service
+Wants=bluetooth.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/duo1-bt-addr
+TimeoutStartSec=150
+StandardOutput=append:/var/log/duo1-bt-addr.log
+StandardError=append:/var/log/duo1-bt-addr.log
+
+[Install]
+WantedBy=multi-user.target

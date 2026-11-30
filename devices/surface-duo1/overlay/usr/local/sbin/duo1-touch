@@ -1,0 +1,52 @@
+#!/bin/sh
+# duo1-touch: one iptsd per Duo-1 touch hidraw, and the udev properties that
+# bind each resulting IPTSD Virtual Touchscreen to its panel
+# (linuxduobench duo-hw's touch block, adapted for duo-wc):
+#
+#   045E:0C02 = left digitizer  -> DSI-1
+#   045E:0C01 = right digitizer -> DSI-2
+#   LIBINPUT_CALIBRATION_MATRIX "0 -1 1 -1 0 1" = portrait orientation
+#   virtual styli ignored for now
+#
+# The virtual node's eventN name is unpredictable, so the binding rule is
+# generated at runtime into /run/udev/rules.d (gone on reboot, regenerated
+# here each boot). Left and right heatmaps must never mix: one daemon per
+# device, identified by the hidraw's own HID_ID.
+set -e
+# hidraws appear a few seconds into boot (SPI + HID probe), and not always
+# together: wait until BOTH digitizers are present (or the timeout hits).
+for i in $(seq 1 40); do
+    n=0
+    for h in /sys/class/hidraw/hidraw*; do
+        grep -qiE '045E.*0C0[12]' "$h/device/uevent" 2>/dev/null && n=$((n + 1)) || true
+    done
+    if [ "$n" -ge 2 ]; then break; fi
+    sleep 0.5
+done
+nodes() { for e in /sys/class/input/event*; do grep -q "$1" "$e/device/name" 2>/dev/null && echo "${e##*/}"; done; return 0; }
+alive() { [ -f "$1" ] && kill -0 "$(cat "$1")" 2>/dev/null; }
+
+R=/run/udev/rules.d/90-duo1-touch.rules
+mkdir -p /run/udev/rules.d; : > "$R"; ALL=''
+for h in /sys/class/hidraw/hidraw*; do
+    H=${h##*/}
+    grep -qiE '045E.*0C0[12]' "$h/device/uevent" 2>/dev/null || continue
+    alive "/run/duo-iptsd-$H.pid" && continue
+    if grep -qi '045E.*0C02' "$h/device/uevent"; then SIDE=left; OUT=DSI-1; else SIDE=right; OUT=DSI-2; fi
+    t0=$(nodes 'IPTSD Virtual Touchscreen'); s0=$(nodes 'IPTSD Virtual Stylus')
+    iptsd "/dev/$H" >> "/var/log/iptsd-$H.log" 2>&1 &
+    echo $! > "/run/duo-iptsd-$H.pid"
+    N=''; for k in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+        sleep 0.5; N=$(nodes 'IPTSD Virtual Touchscreen' | grep -vxF "$t0" | head -1 || true); [ -n "$N" ] && break; done
+    if [ -n "$N" ]; then
+        echo "KERNEL==\"$N\", ENV{WL_OUTPUT}=\"$OUT\", ENV{LIBINPUT_CALIBRATION_MATRIX}=\"0 -1 1 -1 0 1\"" >> "$R"
+        ALL="$ALL $N"
+    fi
+    ST=$(nodes 'IPTSD Virtual Stylus' | grep -vxF "$s0" | head -1 || true)
+    [ -n "$ST" ] && { echo "KERNEL==\"$ST\", ENV{LIBINPUT_IGNORE_DEVICE}=\"1\"" >> "$R"; ALL="$ALL $ST"; }
+    echo "iptsd /dev/$H -> $N ($SIDE, $OUT)"
+done
+udevadm control --reload
+for e in $ALL; do udevadm trigger --action=change "/sys/class/input/$e" 2>/dev/null || true; done
+udevadm settle -t 5 2>/dev/null || true
+exit 0

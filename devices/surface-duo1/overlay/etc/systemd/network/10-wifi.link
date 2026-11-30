@@ -1,0 +1,5 @@
+[Match]
+Driver=ath10k_snoc
+
+[Link]
+Name=wlan0

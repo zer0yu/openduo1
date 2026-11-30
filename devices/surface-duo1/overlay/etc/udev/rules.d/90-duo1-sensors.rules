@@ -1,0 +1,4 @@
+ACTION=="remove", GOTO="duo1_sensors_end"
+SUBSYSTEM=="misc", KERNEL=="fastrpc-sdsp", ENV{IIO_SENSOR_PROXY_TYPE}="ssc-accel ssc-light ssc-proximity ssc-compass", \
+    TAG+="systemd", ENV{SYSTEMD_WANTS}+="iio-sensor-proxy.service duo1-sensors.service"
+LABEL="duo1_sensors_end"

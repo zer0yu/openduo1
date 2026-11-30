@@ -1,0 +1,15 @@
+[Unit]
+Description=hexagonrpcd for the Surface Duo 1 SLPI (patched build)
+ConditionPathExists=/usr/share/qcom/sm8150/Microsoft/surfaceduo1/sensors/registry
+ConditionPathExists=/usr/local/bin/hexagonrpcd
+After=duo1-remoteproc.service systemd-udevd.service
+
+[Service]
+# fastrpc-sdsp appears once the SLPI's glink channel is up; the early opens
+# fail EBUSY, so retry (the same loop the initramfs runs).
+ExecStart=/bin/sh -c 'for i in 1 2 3 4 5 6 7 8 9 10; do [ -e /dev/fastrpc-sdsp ] || sleep 2; [ -e /dev/fastrpc-sdsp ] && break; done; /usr/local/bin/hexagonrpcd -f /dev/fastrpc-sdsp -d sdsp -s -R /usr/share/qcom/sm8150/Microsoft/surfaceduo1'
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

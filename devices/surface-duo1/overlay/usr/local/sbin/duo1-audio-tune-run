@@ -1,0 +1,14 @@
+#!/bin/sh
+# Mount vendor_a read-only (dynamic partition inside super, sector offset
+# measured on this device) just long enough for duo1-speaker-tuning to read
+# the phone's own ACDB, then unmount. Never writes to the phone.
+set -eu
+M=/mnt/duo1-audio
+VS=${DUO_VENDOR_SECTOR:-11325440}
+mkdir -p "$M"
+L=$(losetup -f)
+cleanup() { umount "$M" 2>/dev/null || true; losetup -d "$L" 2>/dev/null || true; }
+trap cleanup EXIT
+losetup -r -o $((VS * 512)) "$L" /dev/disk/by-partlabel/super
+mount -o ro "$L" "$M"
+duo1-speaker-tuning "$M" /lib/firmware/qcom/sm8150/microsoft

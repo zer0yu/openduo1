@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Handles the "display already attached at boot" case; hotplug is covered by
+# 90-duo1-hdmi-audio.rules. The script itself waits for the user's PipeWire.
+[Unit]
+Description=Surface Duo HDMI/DisplayPort audio route (boot check)
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/duo1-hdmi-audio
+RemainAfterExit=no
+
+[Install]
+WantedBy=multi-user.target

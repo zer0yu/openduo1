@@ -1,0 +1,6 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Re-check the speaker amp's DAC/PA after suspend: the amp re-attaches and the
+# same cache-only race can drop its power-up writes again.
+[ "$1" = post ] || exit 0
+exec /usr/local/sbin/duo1-speaker-dac post "$2"

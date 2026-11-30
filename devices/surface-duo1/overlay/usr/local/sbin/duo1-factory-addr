@@ -1,0 +1,20 @@
+#!/bin/sh
+# duo1-factory-addr: restore this phone's own WLAN MAC (ath10k otherwise
+# picks a random one — "invalid MAC address" in dmesg). Downstream reads
+# wlan_mac.bin from persist (mounted read-only; value never stored here).
+set -e
+M=/mnt/duo1-persist; mkdir -p "$M"
+# by-partlabel appears a few seconds into boot: retry the read-only mount.
+for i in $(seq 1 40); do
+    if mountpoint -q "$M"; then break; fi
+    if mount -o ro /dev/disk/by-partlabel/persist "$M" 2>/dev/null; then break; fi
+    sleep 0.5
+done
+MAC=$(sed -n 's/^Intf0MacAddress=\([0-9A-Fa-f]\{12\}\).*/\1/p' \
+    "$M/wlan_mac.bin" "$M/wlan/wlan_mac.bin" /lib/firmware/qcom/sm8150/microsoft/wlan_mac.bin 2>/dev/null \
+    | head -1 | sed 's/../&:/g; s/:$//')
+[ -n "$MAC" ] || { echo "duo1-factory-addr: no wlan_mac.bin, keeping random MAC"; exit 0; }
+for i in $(seq 1 60); do [ -e /sys/class/net/wlan0 ] && break; sleep 1; done
+[ -e /sys/class/net/wlan0 ] || exit 0
+ip link set wlan0 down 2>/dev/null || true
+ip link set wlan0 address "$MAC" && echo "duo1-factory-addr: wlan0 MAC restored from persist"

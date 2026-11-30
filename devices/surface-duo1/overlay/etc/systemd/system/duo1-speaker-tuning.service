@@ -1,0 +1,16 @@
+[Unit]
+# Surface Duo 1: build the speaker's ADSP tuning blobs once from the phone's
+# OWN vendor_a ACDB (region from androidboot.hardware.audio.tuning, else b).
+# Nothing leaves the device: blobs stay in /lib/firmware/qcom/sm8150/microsoft.
+Description=Build ADSP speaker tuning from this phone's own ACDB
+ConditionPathExists=!/usr/share/qcom/sm8150/Microsoft/surfaceduo1/.audio-tuned
+After=duo1-stock-import.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/duo1-audio-tune-run
+ExecStartPost=/bin/sh -c 'mkdir -p /usr/share/qcom/sm8150/Microsoft/surfaceduo1 && touch /usr/share/qcom/sm8150/Microsoft/surfaceduo1/.audio-tuned'
+
+[Install]
+WantedBy=multi-user.target

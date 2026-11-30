@@ -1,0 +1,13 @@
+[Unit]
+Description=Start SM8150 remoteprocs (adsp, slpi, modem) once firmware exists
+After=duo1-stock-import.service
+Wants=duo1-stock-import.service
+Before=duo1-sensors.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/duo1-remoteproc
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

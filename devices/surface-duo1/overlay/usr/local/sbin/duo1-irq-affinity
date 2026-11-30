@@ -1,0 +1,26 @@
+#!/bin/sh
+# duo1-irq-affinity — pin latency-critical device interrupts to the big cores.
+#
+# SM8150 cpu0-3 are the little cluster; every device IRQ defaults to cpu0,
+# which idles at ~400 MHz. Touch IRQ (spi0.0) and the GPU IRQ can be
+# re-targeted; dsi_isr/msm are IRQF_NOBALANCING and stay on cpu0.
+set -eu
+
+pin() {  # pin <irq-name-regex> <cpu-list>
+    irq=$(awk -v pat="$1" '$NF ~ pat { sub(":", "", $1); print $1 }' /proc/interrupts)
+    [ -n "$irq" ] || return 0
+    echo "$2" > "/proc/irq/$irq/smp_affinity_list" 2>/dev/null || true
+}
+
+# The devices probe asynchronously; retry until each IRQ exists.
+i=0
+while [ $i -lt 40 ]; do
+    if grep -qE ' spi0\.0$| gpu-irq$' /proc/interrupts; then
+        pin '^spi0\.0$'     4-7
+        pin '^gpu-irq$'     4-7
+        pin '^89c000\.spi$' 4-7
+        exit 0
+    fi
+    i=$((i + 1))
+    sleep 0.5
+done

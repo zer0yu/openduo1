@@ -1,0 +1,12 @@
+#!/bin/sh
+# Start the SM8150 remoteprocs once their firmware is in place (the initramfs
+# does the same on RAM boots: recovery off first — a firmware crash then stops
+# the DSP once instead of a wedging loop).
+set -e
+for want in adsp slpi modem; do
+    for r in /sys/class/remoteproc/remoteproc*; do
+        [ "$(cat "$r/name" 2>/dev/null)" = "$want" ] || continue
+        [ "$(cat "$r/state" 2>/dev/null)" = running ] || { echo disabled > "$r/recovery" 2>/dev/null || true; echo start > "$r/state" 2>/dev/null || true; }
+        echo "remoteproc $want: $(cat "$r/state" 2>/dev/null)"
+    done
+done

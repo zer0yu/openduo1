@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Surface Duo 1: the speaker amp's DAC/PA power-up lands in a cache-only window
+# at boot (see /usr/local/sbin/duo1-speaker-dac). Repair it once the card is up.
+[Unit]
+Description=Surface Duo speaker amp DAC/PA repair
+After=sound.target
+Wants=sound.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/duo1-speaker-dac
+TimeoutStartSec=90
+
+[Install]
+WantedBy=multi-user.target

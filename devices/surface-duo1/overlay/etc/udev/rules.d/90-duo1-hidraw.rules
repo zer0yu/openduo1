@@ -1,0 +1,3 @@
+# Re-run duo1-touch if a Duo-1 digitizer hidraw appears after boot.
+ACTION=="add", SUBSYSTEM=="hidraw", \
+    ATTRS{idVendor}=="045e", TAG+="systemd", ENV{SYSTEMD_WANTS}+="duo1-touch.service"

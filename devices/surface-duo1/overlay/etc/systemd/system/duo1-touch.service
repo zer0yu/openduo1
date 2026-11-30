@@ -1,0 +1,11 @@
+[Unit]
+Description=iptsd per Duo-1 touch hidraw (one per panel)
+After=systemd-udevd.service dev-hidraw0.device dev-hidraw1.device
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/duo1-touch
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

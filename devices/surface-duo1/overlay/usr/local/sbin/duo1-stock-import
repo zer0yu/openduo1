@@ -1,0 +1,49 @@
+#!/bin/sh
+# duo1-stock-import: copy this phone's OWN firmware + sensor runtime into the
+# rootfs (runs once; marker file afterwards). Sources are mounted read-only —
+# nothing is written to any phone partition. Mirrors the proven initramfs
+# collection (linuxduobench init): modem_a image/* + vendor_a GPU firmware +
+# ath10k board.bin<-bdwlan.bin (the generic board-2.bin crashes this WCN3990,
+# verified on bench) + the hexagonrpcd runtime root built from dsp_a / vendor_a
+# / persist, all RO.
+set -e
+BASE=/usr/share/qcom/sm8150/Microsoft/surfaceduo1
+FW=/lib/firmware/qcom/sm8150/microsoft
+[ -f "$BASE/.imported" ] && exit 0
+M=/mnt/duo1-import; mkdir -p "$M/modem" "$M/vendor" "$M/persist" "$M/dsp" "$FW" \
+    /lib/firmware/ath10k/WCN3990/hw1.0 /lib/firmware/qcom "$BASE/sensors" "$BASE/dsp" "$BASE/socinfo"
+P=/dev/disk/by-partlabel
+mount -o ro "$P/modem_a" "$M/modem" 2>/dev/null && echo "modem_a ro" || echo "WARN: modem_a mount failed"
+mount -o ro "$P/persist" "$M/persist" 2>/dev/null || true
+mount -o ro "$P/dsp_a" "$M/dsp" 2>/dev/null || true
+# vendor_a: a dynamic partition inside super, at 512-byte sector 11325440
+# (measured on this device, duo.vendor_sector; read-only loop)
+VS=${DUO_VENDOR_SECTOR:-11325440}
+L=$(losetup -f) && losetup -r -o $((VS * 512)) "$L" /dev/disk/by-partlabel/super \
+    && mount -o ro "$L" "$M/vendor" 2>/dev/null || { losetup -d "$L" 2>/dev/null; echo "WARN: vendor_a loop mount failed"; }
+
+# --- firmware (copied, not linked: the rootfs then needs no mounts) ---
+if mountpoint -q "$M/modem"; then
+    for f in "$M/modem"/image/*; do [ -e "$f" ] && cp -n "$f" "$FW/${f##*/}" 2>/dev/null || true; done
+    cp -n "$M/modem/image/bdwlan.bin" /lib/firmware/ath10k/WCN3990/hw1.0/board.bin 2>/dev/null || true
+fi
+if mountpoint -q "$M/vendor"; then
+    for f in "$M/vendor"/firmware/a630_sqe.fw "$M/vendor"/firmware/a640_gmu.bin "$M/vendor"/firmware/a640_zap.*; do
+        [ -e "$f" ] && cp -n "$f" /lib/firmware/qcom/; done
+    # --- sensor runtime: hexagonrpcd's -R root (rpcd_builder layout) ---
+    cp -r "$M/vendor"/etc/sensors/config "$BASE/sensors/config" 2>/dev/null || true
+    cp "$M/vendor"/etc/sensors/sns_reg_config "$BASE/sensors/sns_reg.conf" 2>/dev/null || true
+fi
+# same edits the initramfs makes (vendor copy untouched):
+rm -f "$BASE"/sensors/config/surfaceduo_txc_*_a12.json
+sed -i 's/"ro.build.version.release": *\[ *"11" *\]/"soc_id": [ "339" ]/' "$BASE"/sensors/config/surfaceduo_txc_*.json 2>/dev/null || true
+cp -a "$M/dsp/sdsp" "$BASE/dsp/" 2>/dev/null || true
+cp -a "$M/persist/sensors/registry/registry" "$BASE/sensors/registry" 2>/dev/null || true
+for f in soc_id revision; do cat "/sys/devices/soc0/$f" > "$BASE/socinfo/$f" 2>/dev/null || true; done
+echo Surface > "$BASE/socinfo/hw_platform"; echo MP_A > "$BASE/socinfo/platform_subtype"
+echo 16 > "$BASE/socinfo/platform_subtype_id"; echo 65536 > "$BASE/socinfo/platform_version"
+
+for m in "$M/vendor" "$M/dsp" "$M/persist" "$M/modem"; do umount "$m" 2>/dev/null || true; done
+losetup -d "$L" 2>/dev/null || true
+touch "$BASE/.imported"
+echo "duo1-stock-import: done ($(find "$FW" -type f | wc -l) modem fw files)"

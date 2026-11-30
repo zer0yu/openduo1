@@ -1,0 +1,14 @@
+[Unit]
+Description=Restore the phone's own WLAN MAC from persist (read-only)
+# before wpa_supplicant starts the interface with a random MAC; after udev
+# so the by-partlabel symlink exists (the script retries anyway).
+After=systemd-udevd.service
+Before=wpa_supplicant@wlan0.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/duo1-factory-addr
+TimeoutStartSec=75
+
+[Install]
+WantedBy=multi-user.target

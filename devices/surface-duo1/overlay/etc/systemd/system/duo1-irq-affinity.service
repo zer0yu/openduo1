@@ -1,0 +1,11 @@
+[Unit]
+Description=Pin touch/GPU interrupts to the big cores
+After=systemd-udevd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/duo1-irq-affinity
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

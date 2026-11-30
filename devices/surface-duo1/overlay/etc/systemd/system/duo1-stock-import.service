@@ -1,0 +1,13 @@
+[Unit]
+Description=Copy this phone's own firmware + sensor runtime into the rootfs
+ConditionPathExists=!/usr/share/qcom/sm8150/Microsoft/surfaceduo1/.imported
+Before=duo1-remoteproc.service duo1-sensors.service remote-fs.target
+After=systemd-udevd.service local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/duo1-stock-import
+TimeoutStartSec=120
+
+[Install]
+WantedBy=multi-user.target

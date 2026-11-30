@@ -1,0 +1,5 @@
+# OpenDuo1 Development Profile only — removed by stages.sh on PROFILE=release.
+# Full non-interactive sudo for the admin account (duoadmin = the image's
+# administrator: ssh key login, sudo, no GUI session). The GUI user `duo`
+# intentionally does NOT get NOPASSWD: ALL.
+duoadmin ALL=(ALL:ALL) NOPASSWD: ALL

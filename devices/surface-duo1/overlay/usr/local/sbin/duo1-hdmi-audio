@@ -1,0 +1,76 @@
+#!/bin/sh
+# SPDX-License-Identifier: BSD-3-Clause
+# Surface Duo 1 HDMI/DisplayPort audio router (2026-11-20).
+#
+# The MultiMedia3 front end (hw:SurfaceDuo,1) feeds the DISPLAY_PORT_RX AFE
+# backend on the USB-C DP link. DPCM only accepts the front end while the
+# msm-dp bridge is powered, i.e. with a display actually attached - so the DP
+# device cannot live in the UCM verb (WirePlumber probes every device's PCM at
+# card discovery and drops a verb whose open fails).
+#
+# This script is called by udev on card0-DP-1 hotplug and once at boot:
+#   connected    -> set the DP mixer route and load module-alsa-sink in the
+#                   user's PipeWire (a "HDMI/DP" output appears in the sound
+#                   panel next to the built-in speaker)
+#   disconnected -> unload that sink again
+set -u
+
+CARD=SurfaceDuo
+CONN=/sys/class/drm/card0-DP-1/status
+MIXER="DISPLAY_PORT_RX Audio Mixer MultiMedia3"
+DEVICE="hw:${CARD},1"
+SINK_NAME="hdmi-dp"
+STATE=/run/duo1-hdmi-audio.module
+DUO_USER=duo
+DUO_UID=1000
+
+log() { echo "duo1-hdmi-audio: $*" | systemd-cat -t duo1-hdmi-audio 2>/dev/null || echo "duo1-hdmi-audio: $*"; }
+
+pactl_duo() {
+	runuser -u "$DUO_USER" -- env XDG_RUNTIME_DIR="/run/user/$DUO_UID" \
+		pactl "$@" 2>/dev/null
+}
+
+# wait for the user's PipeWire socket (the udev event can fire before login)
+wait_pw() {
+	i=0
+	while [ $i -lt 50 ]; do
+		[ -S "/run/user/$DUO_UID/pipewire-0" ] && return 0
+		i=$((i + 1)); sleep 0.2
+	done
+	return 1
+}
+
+unload() {
+	if [ -f "$STATE" ]; then
+		pactl_duo unload-module "$(cat "$STATE")" && log "sink unloaded"
+		rm -f "$STATE"
+	fi
+}
+
+[ -e "$CONN" ] || exit 0
+status=$(cat "$CONN")
+
+case "$status" in
+connected)
+	# route the front end to the DP backend before anything opens the PCM
+	amixer -c "$CARD" -q cset "name='$MIXER'" 1 || { log "mixer set failed"; exit 1; }
+	[ -f "$STATE" ] && exit 0			# sink already loaded
+	wait_pw || { log "pipewire not up, sink skipped"; exit 0; }
+	idx=$(pactl_duo load-module module-alsa-sink \
+		"device=$DEVICE" "sink_name=$SINK_NAME" \
+		"sink_properties=device.description='HDMI/DisplayPort'" 2>/dev/null)
+	if [ -n "$idx" ]; then
+		echo "$idx" > "$STATE"
+		log "display attached: HDMI/DP sink loaded (module $idx)"
+	else
+		log "display attached but module-alsa-sink failed (is DP powered?)"
+	fi
+	;;
+disconnected)
+	unload
+	amixer -c "$CARD" -q cset "name='$MIXER'" 0
+	log "display detached: HDMI/DP sink removed"
+	;;
+esac
+exit 0

@@ -1,0 +1,4 @@
+[Match]
+Name=usb0
+[Network]
+Address=169.254.66.1/16
